@@ -1,0 +1,10 @@
+.git
+__pycache__
+*.pyc
+results
+powder_cache
+peak_cache
+monitor_output
+*.gpx
+.DS_Store
+.claude

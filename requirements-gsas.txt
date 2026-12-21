@@ -1,4 +1,5 @@
 # Optional. See the note in requirements.txt — only needed to simulate
 # powder patterns / peak lists from CIFs, or for GSAS-II's background fit.
-# From GitHub (main branch)
-git+https://github.com/AdvancedPhotonSource/GSAS-II.git
+# Pinned to the commit tested against this project (GSAS-II 2.0.0 from GitHub).
+# Bump deliberately; an unpinned main can change under you between builds.
+git+https://github.com/AdvancedPhotonSource/GSAS-II.git@1110b518b9fe9e8fd375f3d4cb2f411536459372

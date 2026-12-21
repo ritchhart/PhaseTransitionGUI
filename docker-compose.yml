@@ -1,0 +1,28 @@
+# Host folders are chosen with env vars (or a .env file) — they live OUTSIDE
+# the container and are bind-mounted in:
+#   DATA_DIR      raw .xy/.xye data (mounted read-only)   -> /data
+#   PATTERNS_DIR  powder_cache / peak_cache library        -> /patterns
+#   WORK_DIR      results/, Instrument.instprm, monitor HTML -> /workspace
+services:
+  gui:
+    build: .
+    image: ghcr.io/ritchhart/phasetransitiongui:latest
+    command: ["gui"]
+    ports: ["6080:6080"]
+    shm_size: "1gb"
+    volumes:
+      - ${DATA_DIR:-./data}:/data:ro
+      - ${PATTERNS_DIR:-./patterns}:/patterns
+      - ${WORK_DIR:-./workspace}:/workspace
+  monitor:
+    image: ghcr.io/ritchhart/phasetransitiongui:latest
+    command: ["monitor", "/workspace/monitor_config.json"]
+    environment:   # lets the monitor translate host paths in the config
+      HOST_DATA_DIR: ${DATA_DIR:-}
+      HOST_PATTERNS_DIR: ${PATTERNS_DIR:-}
+      HOST_WORK_DIR: ${WORK_DIR:-}
+    ports: ["8080:8080"]
+    volumes:
+      - ${DATA_DIR:-./data}:/data:ro
+      - ${PATTERNS_DIR:-./patterns}:/patterns
+      - ${WORK_DIR:-./workspace}:/workspace
