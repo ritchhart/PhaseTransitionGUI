@@ -8,6 +8,8 @@
   "peak_subfolder": "peak_cache",
 
   "bg_lambda": 4,
+  "q_space": false,
+  "wavelength": 0.2545,
   "threshold_percentile": 90,
   "search_method": "smcr",
   "search_params": {},

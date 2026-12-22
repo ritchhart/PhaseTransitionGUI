@@ -30,6 +30,11 @@ class MonitorConfig:
     file_extensions: list = field(default_factory=lambda: [".xy", ".xye"])
     bg_lambda: int = 4
 
+    # ── Display ──
+    # q_space=true plots Q (Å⁻¹) instead of 2θ; needs the wavelength (Å).
+    q_space: bool = False
+    wavelength: float = 0.2545
+
     # ── Segmentation (mirrors the GUI's "Segmentation Parameters" panel) ──
     threshold_percentile: int = 90
     segmentation_weights: dict = field(default_factory=lambda: {

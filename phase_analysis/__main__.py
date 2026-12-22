@@ -1,5 +1,6 @@
 """Entry point: python -m phase_analysis"""
 
+import os
 import sys
 import tkinter as tk
 from phase_analysis.gui import TransitionAnalysisGUI
@@ -80,6 +81,16 @@ def main():
         y = (root.winfo_screenheight() - win_h) // 2
 
     root.geometry(f"{win_w}x{win_h}+{x}+{y}")
+
+    unmounted = os.environ.get("PTG_UNMOUNTED")
+    if unmounted:
+        from tkinter import messagebox
+        root.after(800, lambda: messagebox.showwarning(
+            "Folders not mounted",
+            f"These folders are NOT linked to your computer:{unmounted}\n\n"
+            "Results and caches saved there will be lost when the container "
+            "is removed.\nStart it with docker compose (see run/README.md) "
+            "or add the folder mounts."))
     root.mainloop()
 
 

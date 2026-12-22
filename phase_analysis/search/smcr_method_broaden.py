@@ -1,6 +1,8 @@
 """Sparse MCR-ALS search method."""
 import os
 import numpy as np
+from phase_analysis.labels import display_name
+from phase_analysis.utils import XAxis
 from matplotlib.figure import Figure
 from matplotlib.gridspec import GridSpec
 import matplotlib.cm as cm
@@ -63,11 +65,14 @@ class SMCRResultBroaden(SearchResult):
         two_theta = self.raw['two_theta']
         segment_labels = self.raw['segment_labels']
         transitions = transitions or []
+        labels = kwargs.get('labels')
+        xa = XAxis(two_theta, kwargs.get('use_q'), kwargs.get('wavelength'))
 
         unique_segments = np.unique(segment_labels)
         active_mask = np.any(smcr.C > ACTIVITY_THRESHOLD * np.max(smcr.C), axis=0)
         active_idx = np.where(active_mask)[0]
-        active_names = [smcr.candidate_names[i] for i in active_idx]
+        active_names = [display_name(smcr.candidate_names[i], labels)
+                        for i in active_idx]
         n_active = len(active_idx)
 
         if n_active == 0:
@@ -134,14 +139,16 @@ class SMCRResultBroaden(SearchResult):
         # --- Residual heatmap ---
         ax3 = fig.add_subplot(gs[2, 0])
         res_vmax = np.percentile(np.abs(smcr.residuals), 97)
-        ax3.imshow(smcr.residuals.T, aspect='auto', cmap='RdBu_r',
+        ax3.imshow(xa.resample(smcr.residuals).T, aspect='auto', cmap='RdBu_r',
                    vmin=-res_vmax, vmax=res_vmax,
-                   extent=[0, data.shape[0], two_theta[-1], two_theta[0]],
+                   extent=[0, data.shape[0], xa.hi, xa.lo],
                    origin='upper')
         ax3.set_xlabel('Time step')
-        ax3.set_ylabel('2θ (°)')
+        ax3.set_ylabel(xa.label)
 
         fig.tight_layout()
+        # long CIF tags on the y axis: leave room instead of clipping
+        fig.subplots_adjust(left=min(0.55, 0.07 + 0.0062 * max(len(n) for n in active_names)))
 
         # --- Component decomposition: separate figure, single column, 4:1 aspect ---
         if n_seg_plots > 0:
@@ -149,6 +156,7 @@ class SMCRResultBroaden(SearchResult):
             subplot_height = fig_width / 4.0  # 4:1 aspect ratio
             total_height = subplot_height * n_seg_plots + 0.5 * (n_seg_plots - 1)
 
+            xs = xa.line(two_theta)[0]
             comp_fig = Figure(figsize=(fig_width, total_height), dpi=150)
             comp_gs = GridSpec(n_seg_plots, 1, figure=comp_fig,
                                hspace=0.4)
@@ -173,28 +181,28 @@ class SMCRResultBroaden(SearchResult):
                     total_fit += contribution
                     if np.max(np.abs(contribution)) < 1e-10:
                         continue
-                    label = smcr.candidate_names[comp_i]
+                    label = display_name(smcr.candidate_names[comp_i], labels)
                     if comp_sigmas is not None and comp_i < len(comp_sigmas):
                         sigma_val = comp_sigmas[comp_i]
                         if sigma_val > 0:
                             label += f' (σ={sigma_val:.1f})'
                     color = comp_colors[comp_i]
-                    ax.fill_between(two_theta, 0, contribution,
+                    ax.fill_between(xs, 0, contribution,
                                     alpha=0.35, color=color, linewidth=0)
-                    ax.plot(two_theta, contribution, color=color,
+                    ax.plot(xs, contribution, color=color,
                             lw=0.7, alpha=0.8, label=label)
 
-                ax.plot(two_theta, observed, 'k-', lw=1.0, label='Observed')
-                ax.plot(two_theta, total_fit, color='red', lw=1.0,
+                ax.plot(xs, observed, 'k-', lw=1.0, label='Observed')
+                ax.plot(xs, total_fit, color='red', lw=1.0,
                         ls='-', label='Total fit')
 
                 residual = observed - total_fit
                 res_offset = -np.max(observed) * 0.05
-                ax.plot(two_theta, residual + res_offset, color='gray',
+                ax.plot(xs, residual + res_offset, color='gray',
                         lw=0.6, ls='-', label='Residual')
                 ax.axhline(res_offset, color='gray', lw=0.3, ls=':')
 
-                ax.set_xlabel('2θ (°)', fontsize=10)
+                ax.set_xlabel(xa.label, fontsize=10)
                 ax.set_ylabel('Intensity', fontsize=10)
                 ax.tick_params(labelsize=9)
                 r2_seg = seg_res['r2']
@@ -205,7 +213,7 @@ class SMCRResultBroaden(SearchResult):
                 if n_active_in_seg <= 8:
                     ax.legend(fontsize=8, loc='upper right', framealpha=0.7,
                               handlelength=1.2, labelspacing=0.3)
-                ax.set_xlim(two_theta[0], two_theta[-1])
+                ax.set_xlim(xs[0], xs[-1])
                 y_max = max(np.max(observed), np.max(total_fit)) * 1.1
                 y_min = min(res_offset + np.min(residual), 0) * 1.2
                 ax.set_ylim(y_min, y_max)
@@ -218,7 +226,7 @@ class SMCRResultBroaden(SearchResult):
             components_dir = os.path.join(resutls_dir, 'components')
             os.makedirs(components_dir, exist_ok=True)
             file_name = kwargs.get('file_name', 'component_decomposition')
-            output_path = os.path.join(components_dir, file_name + '.jpg')
+            output_path = os.path.join(components_dir, file_name + xa.suffix + '.jpg')
             comp_fig.savefig(output_path, format='jpg', dpi=300,
                              bbox_inches='tight', pil_kwargs={'quality': 92})
 

@@ -15,6 +15,7 @@ import os
 import numpy as np
 from matplotlib.figure import Figure
 
+from phase_analysis.utils import XAxis
 from phase_analysis.monitor.runner import RunResult
 from phase_analysis.monitor.config import MonitorConfig
 
@@ -27,11 +28,12 @@ def _fig_to_data_uri(fig: Figure, dpi: int = 110) -> str:
     return f"data:image/png;base64,{encoded}"
 
 
-def _segmentation_figure(result: RunResult) -> Figure:
+def _segmentation_figure(result: RunResult, config) -> Figure:
     n_times = result.n_times
     t_axis = np.arange(n_times)
     transitions_sorted = sorted(result.segmentation['transitions'])
     seg = result.segmentation
+    xa = XAxis(result.two_theta, config.q_space, config.wavelength)
 
     fig = Figure(figsize=(11, 11), dpi=100)
     axes = fig.subplots(4, 1, gridspec_kw={'height_ratios': [1, 2, 2, 2.5]})
@@ -55,23 +57,25 @@ def _segmentation_figure(result: RunResult) -> Figure:
     ax = axes[1]
     dI_dt = seg['dI_dt']
     vlim = np.percentile(np.abs(dI_dt), 99) or 1.0
-    ax.imshow(dI_dt.T, aspect='auto', cmap='RdBu_r', vmin=-vlim, vmax=vlim,
-              extent=[0, n_times - 1, result.two_theta[-1], result.two_theta[0]],
+    ax.imshow(xa.resample(dI_dt).T, aspect='auto', cmap='RdBu_r',
+              vmin=-vlim, vmax=vlim,
+              extent=[0, n_times - 1, xa.hi, xa.lo],
               origin='upper')
     for tr in transitions_sorted:
         ax.axvline(tr, color='lime', alpha=0.7, lw=1.2)
-    ax.set_ylabel('2θ (°)')
+    ax.set_ylabel(xa.label)
     ax.set_title('dI/dt map')
 
     # Panel 2: data heatmap
     ax = axes[2]
     vmax = np.percentile(result.data, 99) or 1.0
-    ax.imshow(result.data, aspect='auto', cmap='bone_r', vmin=0, vmax=vmax,
-              extent=[result.two_theta[0], result.two_theta[-1], n_times, 0],
+    ax.imshow(xa.resample(result.data), aspect='auto', cmap='bone_r',
+              vmin=0, vmax=vmax,
+              extent=[xa.lo, xa.hi, n_times, 0],
               origin='upper')
     for tr in transitions_sorted:
         ax.axhline(tr, color='lime', alpha=0.7, lw=1.2)
-    ax.set_xlabel('2θ (°)')
+    ax.set_xlabel(xa.label)
     ax.set_ylabel('Frame')
     ax.set_title('Data with transitions')
 
@@ -102,12 +106,14 @@ def _segmentation_figure(result: RunResult) -> Figure:
     return fig
 
 
-def _search_figure(result: RunResult) -> Figure:
+def _search_figure(result: RunResult, config) -> Figure:
     fig = Figure(figsize=(11, 8.5), dpi=100)
     if result.search_result is not None:
         result.search_result.plot(
             fig, transitions=sorted(result.segmentation['transitions']),
-            file_name=os.path.basename(result.data_folder))
+            file_name=os.path.basename(result.data_folder),
+            labels=result.labels, use_q=config.q_space,
+            wavelength=config.wavelength)
     else:
         ax = fig.add_subplot(111)
         msg = result.search_error or "No search result available"
@@ -127,10 +133,10 @@ def _temperature_summary(temperatures) -> str:
 
 def render(result: RunResult, config: MonitorConfig, out_path: str,
            run_count: int, last_error: str = None) -> None:
-    seg_fig = _segmentation_figure(result)
+    seg_fig = _segmentation_figure(result, config)
     seg_img = _fig_to_data_uri(seg_fig)
 
-    search_fig = _search_figure(result)
+    search_fig = _search_figure(result, config)
     search_img = _fig_to_data_uri(search_fig)
 
     title = html_lib.escape(config.title or os.path.basename(

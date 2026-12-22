@@ -2,6 +2,17 @@
 set -euo pipefail
 mode="${1:-gui}"; shift || true
 
+# Warn loudly if a host folder wasn't mounted: anything saved there (results,
+# caches) would vanish with the container.
+unmounted=""
+for d in /data /patterns /workspace; do
+  grep -q " $d " /proc/mounts || unmounted="$unmounted $d"
+done
+if [ -n "$unmounted" ]; then
+  echo "WARNING: not mounted from the host:$unmounted -- files saved there are LOST when the container is removed."
+  export PTG_UNMOUNTED="$unmounted"
+fi
+
 case "$mode" in
   gui)
     # Virtual screen -> VNC -> websocket -> noVNC page in the host browser.

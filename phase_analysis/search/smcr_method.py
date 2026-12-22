@@ -1,6 +1,8 @@
 """Sparse MCR-ALS search method."""
 
 import numpy as np
+from phase_analysis.labels import display_name
+from phase_analysis.utils import XAxis
 from matplotlib.figure import Figure
 from matplotlib.gridspec import GridSpec
 import matplotlib.cm as cm
@@ -58,11 +60,14 @@ class SMCRResult(SearchResult):
         two_theta = self.raw['two_theta']
         segment_labels = self.raw['segment_labels']
         transitions = transitions or []
+        labels = kwargs.get('labels')
+        xa = XAxis(two_theta, kwargs.get('use_q'), kwargs.get('wavelength'))
 
         unique_segments = np.unique(segment_labels)
         active_mask = np.any(smcr.C > 0, axis=0)
         active_idx = np.where(active_mask)[0]
-        active_names = [smcr.candidate_names[i] for i in active_idx]
+        active_names = [display_name(smcr.candidate_names[i], labels)
+                        for i in active_idx]
         n_active = len(active_idx)
 
         if n_active == 0:
@@ -123,14 +128,16 @@ class SMCRResult(SearchResult):
         # Residual
         ax3 = fig.add_subplot(gs[2])
         res_vmax = np.percentile(np.abs(smcr.residuals), 97)
-        ax3.imshow(smcr.residuals.T, aspect='auto', cmap='RdBu_r',
+        ax3.imshow(xa.resample(smcr.residuals).T, aspect='auto', cmap='RdBu_r',
                    vmin=-res_vmax, vmax=res_vmax,
-                   extent=[0, data.shape[0], two_theta[-1], two_theta[0]],
+                   extent=[0, data.shape[0], xa.hi, xa.lo],
                    origin='upper')
         ax3.set_xlabel('Time step')
-        ax3.set_ylabel('2θ (°)')
+        ax3.set_ylabel(xa.label)
 
         fig.tight_layout()
+        # long CIF tags on the y axis: leave room instead of clipping
+        fig.subplots_adjust(left=min(0.55, 0.07 + 0.0062 * max(len(n) for n in active_names)))
 
 
 @register

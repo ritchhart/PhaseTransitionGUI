@@ -42,6 +42,19 @@ docker compose up monitor
 ```
 Open **http://localhost:8080/live_report.html** — it refreshes by itself.
 
+## Display options
+- **Q instead of 2θ:** tick *Show Q (Å⁻¹) instead of 2θ* in the GUI (uses the
+  wavelength field; also on every results window). For the monitor set
+  `"q_space": true` and `"wavelength"` in `monitor_config.json`.
+- **Phase names on plots:** load your CIF folder once (*Load CIF Folder*); the
+  program stores each CIF's `_chemical_name_systematic` (or
+  `_chemical_formula_structural`, then mineral name / formula sum) beside your
+  pattern cache, and plots show "name (filename)". Without a tag it shows
+  just the filename.
+- **Where things are saved:** results go to `workspace/results`, pattern caches
+  to `patterns/powder_cache` and `patterns/peak_cache`. If a folder isn't linked
+  to your PC, the GUI warns you at startup.
+
 ## Tips
 - Run in the background with `docker compose up -d gui`; the project then
   shows in Docker Desktop → Containers with start/stop buttons and clickable

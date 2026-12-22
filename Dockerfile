@@ -33,7 +33,8 @@ COPY step_detect.py ./
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod +x /usr/local/bin/entrypoint.sh
 
-ENV PYTHONPATH=/app MPLBACKEND=TkAgg DISPLAY=:99
+# PTG_PATTERN_DIR: where the GUI looks for / writes powder_cache + peak_cache
+ENV PYTHONPATH=/app MPLBACKEND=TkAgg DISPLAY=:99 PTG_PATTERN_DIR=/patterns
 # Host folders get mounted here (see docker-compose.yml)
 RUN mkdir -p /data /patterns /workspace
 WORKDIR /workspace

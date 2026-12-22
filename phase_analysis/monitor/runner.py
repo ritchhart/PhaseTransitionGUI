@@ -81,6 +81,7 @@ class RunResult:
     search_result: Optional[SearchResult] = None
     search_error: Optional[str] = None
     skipped_files: list = field(default_factory=list)
+    labels: dict = field(default_factory=dict)   # CIF-derived phase tags
 
     @property
     def n_times(self) -> int:
@@ -178,4 +179,5 @@ def run_once(config: MonitorConfig, preprocess_cache: PreprocessCache) -> Option
         search_result=search_result,
         search_error=search_error,
         skipped_files=skipped,
+        labels=candidate_cache.labels,
     )

@@ -9,7 +9,8 @@ from matplotlib.figure import Figure
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 
 from phase_analysis import HAS_GSASII, G2sc
-from phase_analysis.utils import d_to_two_theta, filter_reflections
+from phase_analysis.utils import d_to_two_theta, filter_reflections, XAxis
+from phase_analysis.labels import labels_from_cif_folder, save_labels
 from phase_analysis.pipeline.preprocessing import preprocess
 from phase_analysis.pipeline.simulation import (
     build_powder_cache_from_cifs,
@@ -102,6 +103,12 @@ class TransitionAnalysisGUI:
         self.wavelength_var = tk.DoubleVar(value=0.25450)
         ttk.Entry(wl_frame, textvariable=self.wavelength_var,
                   width=10).pack(side=tk.RIGHT)
+
+        self.use_q_var = tk.BooleanVar(value=False)
+        ttk.Checkbutton(lf_data, text="Show Q (Å⁻¹) instead of 2θ (uses λ)",
+                        variable=self.use_q_var,
+                        command=self._on_axis_toggle).pack(
+                            fill=tk.X, padx=5, pady=2)
 
         # ── Candidate Cache ───────────────────────────────────
         lf_cand = ttk.LabelFrame(frame, text="Candidate Patterns")
@@ -409,8 +416,12 @@ class TransitionAnalysisGUI:
         self.cif_folder = folder
         self.cif_folder_var.set(
             f"{os.path.basename(folder)} ({len(cif_files)} CIFs)")
+        self._cif_labels = labels_from_cif_folder(folder)
+        self._write_cif_labels()
+        self.cache.labels.update(self._cif_labels)
         self.status_var.set(
-            f"Loaded CIF folder: {folder} — {len(cif_files)} files found")
+            f"Loaded CIF folder: {folder} — {len(cif_files)} files found, "
+            f"{len(self._cif_labels)} with a name/formula tag")
 
     def _select_inst_file(self):
         path = filedialog.askopenfilename(
@@ -467,6 +478,7 @@ U:2.0;V:-2.0;W:1.0;X:0.0;Y:0.0;Z:0.0;SH/L:0.002
         self.progress_var.set(100)
 
         # Reload cache to pick up new files
+        self._write_cif_labels()
         self.cache = self.cache_manager.load()
         self.cand_status_var.set(
             f"Simulated {len(names)} patterns → powder_cache/ | "
@@ -521,6 +533,7 @@ U:2.0;V:-2.0;W:1.0;X:0.0;Y:0.0;Z:0.0;SH/L:0.002
         self.progress_var.set(100)
 
         # Reload cache
+        self._write_cif_labels()
         self.cache = self.cache_manager.load()
         self.cand_status_var.set(
             f"Generated {count} peak lists → peak_cache/ | "
@@ -529,6 +542,29 @@ U:2.0;V:-2.0;W:1.0;X:0.0;Y:0.0;Z:0.0;SH/L:0.002
     # ──────────────────────────────────────────────────────────
     # SEGMENTATION (main window display)
     # ──────────────────────────────────────────────────────────
+
+    def _wavelength(self):
+        try:
+            return float(self.wavelength_var.get())
+        except (tk.TclError, ValueError):
+            return None
+
+    def _xaxis(self) -> XAxis:
+        return XAxis(self.two_theta, self.use_q_var.get(), self._wavelength())
+
+    def _on_axis_toggle(self):
+        """Redraw the main window in 2θ or Q."""
+        if self.data is not None and self._wavelength():
+            self._update_plots()
+        elif self.use_q_var.get():
+            self.status_var.set("Q view needs a positive wavelength (and data).")
+
+    def _write_cif_labels(self):
+        """Store CIF-derived phase tags beside the caches (see labels.py)."""
+        labels = getattr(self, '_cif_labels', None)
+        if labels:
+            save_labels(labels, self.cache_manager.powder_folder,
+                        self.cache_manager.peak_folder)
 
     def _on_param_change(self, *args):
         """Update slider value labels."""
@@ -559,31 +595,31 @@ U:2.0;V:-2.0;W:1.0;X:0.0;Y:0.0;Z:0.0;SH/L:0.002
         self.fig.clear()
         self.axes = self.fig.subplots(3, 1)
         t_axis = np.arange(self.n_times)
+        xa = self._xaxis()
 
         # Panel 1: dI/dt heatmap
         ax = self.axes[0]
         dI_dt = results['dI_dt']
         vlim = np.percentile(np.abs(dI_dt), 99)
-        ax.imshow(dI_dt.T, aspect='auto', cmap='RdBu_r',
+        ax.imshow(xa.resample(dI_dt).T, aspect='auto', cmap='RdBu_r',
                   vmin=-vlim, vmax=vlim,
-                  extent=[0, self.n_times - 1,
-                          self.two_theta[-1], self.two_theta[0]],
+                  extent=[0, self.n_times - 1, xa.hi, xa.lo],
                   origin='upper')
         for tr in transitions_sorted:
             ax.axvline(tr, color='lime', alpha=0.7, linestyle='-', lw=1.2)
         ax.set_xlabel('Time step')
-        ax.set_ylabel('2θ (°)')
+        ax.set_ylabel(xa.label)
         ax.set_title('dI/dt map')
 
         # Panel 2: data with transitions
         ax = self.axes[1]
         vmax = np.percentile(self.data, 99)
-        ax.imshow(self.data, aspect='auto', cmap='bone_r', vmin=0, vmax=vmax,
-                  extent=[self.two_theta[0], self.two_theta[-1],
-                          self.n_times, 0], origin='upper')
+        ax.imshow(xa.resample(self.data), aspect='auto', cmap='bone_r',
+                  vmin=0, vmax=vmax,
+                  extent=[xa.lo, xa.hi, self.n_times, 0], origin='upper')
         for tr in transitions_sorted:
             ax.axhline(tr, color='lime', alpha=0.7, linestyle='-', lw=1.2)
-        ax.set_xlabel('2θ (°)')
+        ax.set_xlabel(xa.label)
         ax.set_ylabel('Time step')
         ax.set_title('Data with transitions')
 
@@ -704,8 +740,17 @@ U:2.0;V:-2.0;W:1.0;X:0.0;Y:0.0;Z:0.0;SH/L:0.002
 
         results_win = ResultsWindow(self.root, result.method_name)
         file_name = self.data_folder_name or "unknown_data"
-        result.plot(results_win.fig, transitions=self.transitions, file_name = file_name)
-        results_win.canvas.draw()
+        wavelength = self._wavelength()
+        labels = self.cache.labels
+
+        def draw(use_q):
+            result.plot(results_win.fig, transitions=self.transitions,
+                        file_name=file_name, labels=labels,
+                        use_q=use_q, wavelength=wavelength)
+            results_win.canvas.draw()
+
+        results_win.add_axis_toggle(self.use_q_var.get(), draw)
+        draw(self.use_q_var.get())
         results_win.status_var.set(result.summary)
 
     def _save_result(self, result: SearchResult) -> str | None:

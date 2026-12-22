@@ -28,8 +28,21 @@ class ResultsWindow:
         self.canvas.get_tk_widget().pack(fill=tk.BOTH, expand=True)
 
         self.status_var = tk.StringVar(value="")
-        ttk.Label(main_frame, textvariable=self.status_var,
-                  font=('Consolas', 9)).pack(fill=tk.X, pady=2)
+        self.status_frame_anchor = ttk.Frame(main_frame)
+        self.status_frame_anchor.pack(fill=tk.X, pady=2)
+        self._status_label = ttk.Label(
+            self.status_frame_anchor, textvariable=self.status_var,
+            font=('Consolas', 9))
+        self._status_label.pack(side=tk.RIGHT, fill=tk.X, expand=True)
+
+    def add_axis_toggle(self, initial: bool, redraw):
+        """Checkbox that re-plots this result in Q (True) or 2θ (False)."""
+        self.use_q_var = tk.BooleanVar(value=initial)
+        ttk.Checkbutton(
+            self.status_frame_anchor, text="Show Q (Å⁻¹) instead of 2θ",
+            variable=self.use_q_var,
+            command=lambda: redraw(self.use_q_var.get()),
+        ).pack(side=tk.LEFT, before=self._status_label)
 
     # ─── SMCR results ────────────────────────────────────────
 

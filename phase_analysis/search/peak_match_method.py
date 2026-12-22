@@ -1,6 +1,7 @@
 """MIP peak-match search method."""
 
 import numpy as np
+from phase_analysis.labels import display_name
 from collections import Counter
 from matplotlib.figure import Figure
 from matplotlib.gridspec import GridSpec
@@ -158,7 +159,9 @@ class PeakMatchResult(SearchResult):
                        extent=[-0.5, n_time - 0.5, n_cand - 0.5, -0.5],
                        vmin=0, vmax=2)
         ax_heat.set_yticks(range(n_cand))
-        ax_heat.set_yticklabels(show_candidates, fontsize=8)
+        ax_heat.set_yticklabels(
+            [display_name(c, kwargs.get('labels')) for c in show_candidates],
+            fontsize=8)
         ax_heat.set_xlabel("Time Step")
 
         legend_elements = [
@@ -168,6 +171,9 @@ class PeakMatchResult(SearchResult):
         ]
         ax_heat.legend(handles=legend_elements, loc='lower right', fontsize=8)
         fig.tight_layout()
+        # long CIF tags on the y axis: leave room instead of clipping
+        fig.subplots_adjust(left=min(0.55, 0.07 + 0.0062 * max(
+            len(display_name(c, kwargs.get('labels'))) for c in show_candidates)))
 
 
 @register

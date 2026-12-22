@@ -8,6 +8,8 @@
   "peak_subfolder": "peaks",
 
   "bg_lambda": 4,
+  "q_space": false,
+  "wavelength": 0.2545,
   "threshold_percentile": 90,
   "segmentation_weights": {
     "dissimilarity": 1.0,

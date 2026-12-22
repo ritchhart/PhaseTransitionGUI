@@ -22,6 +22,9 @@ class CandidateCache:
     # Peak positions: name → array of 2θ positions
     peak_positions: dict[str, np.ndarray] = field(default_factory=dict)
 
+    # Optional CIF-derived tags: cif basename → descriptive text (see labels.py)
+    labels: dict[str, str] = field(default_factory=dict)
+
     @property
     def has_powder(self) -> bool:
         return len(self.powder_profiles) > 0
@@ -43,6 +46,7 @@ class CandidateCache:
                             if matches(k)},
             peak_positions={k: v for k, v in self.peak_positions.items()
                           if matches(k)},
+            labels=self.labels,
         )
 
     def filter_peaks_by_range(self, tt_min: float, tt_max: float) -> "CandidateCache":
@@ -56,6 +60,7 @@ class CandidateCache:
         return CandidateCache(
             powder_profiles=self.powder_profiles,
             peak_positions=filtered_peaks,
+            labels=self.labels,
         )
 
 
@@ -68,7 +73,10 @@ class CacheManager:
     def __init__(self, working_dir: Optional[str] = None,
                  powder_folder: Optional[str] = None,
                  peak_folder: Optional[str] = None):
-        self.working_dir = working_dir or os.getcwd()
+        # PTG_PATTERN_DIR lets a container point the pattern library at a
+        # mounted folder (/patterns) while results still go to the cwd.
+        self.working_dir = (working_dir or os.environ.get('PTG_PATTERN_DIR')
+                            or os.getcwd())
         self._powder_folder = powder_folder or os.path.join(
             self.working_dir, 'powder_cache')
         self._peak_folder = peak_folder or os.path.join(
@@ -94,7 +102,10 @@ class CacheManager:
         if os.path.isdir(self._peak_folder):
             peaks = load_candidate_library(self._peak_folder)
 
-        return CandidateCache(powder_profiles=powder, peak_positions=peaks)
+        from phase_analysis.labels import load_labels
+        labels = load_labels(self._powder_folder, self._peak_folder)
+        return CandidateCache(powder_profiles=powder, peak_positions=peaks,
+                              labels=labels)
 
     def status_string(self, cache: CandidateCache) -> str:
         parts = []
