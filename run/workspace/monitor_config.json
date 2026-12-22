@@ -1,0 +1,19 @@
+{
+  "data_folder": "/data",
+  "output_html": "/workspace/monitor_output/live_report.html",
+  "title": "Live monitor",
+
+  "pattern_folder": "/patterns",
+  "powder_subfolder": "powder_cache",
+  "peak_subfolder": "peak_cache",
+
+  "bg_lambda": 4,
+  "threshold_percentile": 90,
+  "search_method": "smcr",
+  "search_params": {},
+  "candidate_filter": [],
+
+  "poll_interval_seconds": 5,
+  "quiet_seconds": 15,
+  "html_refresh_seconds": 30
+}

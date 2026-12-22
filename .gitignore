@@ -91,3 +91,4 @@ my_simulation.gpx
 my_simulation.lst
 !.env.example
 !run/.env
+!run/workspace/monitor_config.json
