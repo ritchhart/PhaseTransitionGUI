@@ -1,0 +1,24 @@
+# Pulls the prebuilt image — no source code or build needed.
+# Folders come from the .env file next to this one.
+services:
+  gui:
+    image: ghcr.io/ritchhart/phasetransitiongui:latest
+    command: ["gui"]
+    ports: ["6080:6080"]
+    shm_size: "1gb"
+    volumes:
+      - ${DATA_DIR}:/data:ro
+      - ${PATTERNS_DIR}:/patterns
+      - ${WORK_DIR}:/workspace
+  monitor:
+    image: ghcr.io/ritchhart/phasetransitiongui:latest
+    command: ["monitor", "/workspace/monitor_config.json"]
+    ports: ["8080:8080"]
+    environment:
+      HOST_DATA_DIR: ${DATA_DIR}
+      HOST_PATTERNS_DIR: ${PATTERNS_DIR}
+      HOST_WORK_DIR: ${WORK_DIR}
+    volumes:
+      - ${DATA_DIR}:/data:ro
+      - ${PATTERNS_DIR}:/patterns
+      - ${WORK_DIR}:/workspace
